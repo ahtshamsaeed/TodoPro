@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script>
+/* Theme before first paint: default System (follow phone/laptop).
+   One-time migration resets an old saved dark/light that ignored the device. */
+(function () {
+  try {
+    var s = {};
+    try { s = JSON.parse(localStorage.getItem("todopro.settings.v1") || "{}") || {}; } catch (e) { s = {}; }
+    if (!localStorage.getItem("todopro.themeSystem.v2")) {
+      s = Object.assign({ notifications: true, sound: true, autoSave: true }, s, { appearance: "system" });
+      localStorage.setItem("todopro.settings.v1", JSON.stringify(s));
+      localStorage.setItem("todopro.themeSystem.v2", "1");
+    }
+    var a = ["light", "dark", "system"].indexOf(s.appearance) >= 0 ? s.appearance : "system";
+    var eff = a === "system"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : a;
+    document.documentElement.dataset.theme = eff;
+    document.documentElement.style.colorScheme = eff;
+  } catch (e) {}
+})();
+</script>
+<title>TodoPro — Plan · Focus · Achieve</title>
+<meta name="description" content="TodoPro is a premium, full-working task manager built by Ahtesham Saeed. Add, edit, filter, schedule and track tasks with statistics and dark mode.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css?v=20261223-43">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ TOP HEADER ============ -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img class="brand-logo logo-for-light" src="logo-light-header.png?v=33" alt="TodoPro">
+        <img class="brand-logo logo-for-dark" src="logo-dark-header.png?v=33" alt="TodoPro">
+      </div>
+
+      <nav class="nav" aria-label="Main">
+        <button class="nav-item active" data-view="dashboard">Dashboard</button>
+        <button class="nav-item" data-view="tasks">My Tasks <span class="nav-count" id="navTaskCount"></span></button>
+        <button class="nav-item" data-view="statistics">Statistics</button>
+        <button class="nav-item" data-view="settings">Settings</button>
+        <button class="nav-item" data-view="help">Help &amp; Support</button>
+      </nav>
+
+      <div class="top-actions">
+        <label class="header-search" title="Search tasks ( / )">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" id="searchInputHeader" placeholder="Search tasks..." autocomplete="off" aria-label="Search tasks">
+        </label>
+        <button class="icon-btn" id="searchBtn" aria-label="Search tasks" title="Search tasks ( / )">⌕</button>
+        <div class="bell-wrap">
+          <button class="icon-btn" id="bellBtn" aria-label="Notifications">🔔<span class="badge" id="bellBadge" hidden>0</span></button>
+          <div class="dropdown" id="bellDropdown" hidden>
+            <div class="dropdown-head"><span>Notifications</span><button class="dropdown-close" id="bellClose" aria-label="Close notifications">✕</button></div>
+            <div id="bellList"></div>
+          </div>
+        </div>
+        <button class="icon-btn hamburger-btn" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">☰</button>
+      </div>
+    </div>
+
+    <div class="search-panel" id="searchPanel" hidden>
+      <label class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" id="searchInput" placeholder="Search your tasks..." autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <button class="search-close" id="searchClose" aria-label="Close search">✕</button>
+    </div>
+  </header>
+    <div class="mobile-menu-overlay" id="mobileMenuOverlay" hidden></div>
+    <aside class="mobile-menu" id="mobileMenu" aria-label="Menu" hidden>
+      <div class="mobile-menu-head">
+        <img class="mobile-menu-logo logo-for-light" src="logo-light-header.png?v=33" alt="TodoPro">
+        <img class="mobile-menu-logo logo-for-dark" src="logo-dark-header.png?v=33" alt="TodoPro">
+        <button class="icon-btn mobile-menu-close" id="mobileMenuClose" aria-label="Close menu">✕</button>
+      </div>
+      <nav class="mobile-menu-nav" aria-label="Mobile menu">
+        <button class="mobile-menu-item active" data-view="dashboard"><span class="mm-ico">⌂</span>Dashboard<span class="mm-chev">›</span></button>
+        <button class="mobile-menu-item" data-view="tasks"><span class="mm-ico">▤</span>My Tasks<span class="nav-count" id="mobileNavTaskCount"></span><span class="mm-chev">›</span></button>
+        <button class="mobile-menu-item" data-view="statistics"><span class="mm-ico">◔</span>Statistics<span class="mm-chev">›</span></button>
+        <button class="mobile-menu-item" data-view="settings"><span class="mm-ico">⚙</span>Settings<span class="mm-chev">›</span></button>
+        <button class="mobile-menu-item" data-view="help"><span class="mm-ico">?</span>Help &amp; Support<span class="mm-chev">›</span></button>
+      </nav>
+      <p class="mobile-menu-foot">Plan · Organize · Achieve</p>
+    </aside>
+
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <!-- ===== DASHBOARD VIEW ===== -->
+    <section class="view active" id="view-dashboard">
+      <div class="hero">
+        <div class="hero-text">
+          <div class="hero-date" id="heroDate"></div>
+          <h1><span id="greeting">Good Morning</span>! <span class="wave">👋</span></h1>
+          <p>Let's get more done today. Stay productive!</p>
+          <div class="hero-actions">
+            <button class="btn btn-hero" id="viewProgressBtn">View Progress →</button>
+            <button class="btn btn-hero-ghost" data-add-task>+ Add New Task</button>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-blob"></div>
+          <div class="clipboard">
+            <div class="clip"></div>
+            <div class="clip-row done"><span class="mini-check">✓</span><i></i></div>
+            <div class="clip-row done"><span class="mini-check">✓</span><i class="short"></i></div>
+            <div class="clip-row"><span class="mini-check empty"></span><i></i></div>
+            <div class="clip-row"><span class="mini-check empty"></span><i class="short"></i></div>
+          </div>
+          <div class="big-check-tile">
+            <svg viewBox="0 0 24 24"><path d="M4.5 12.8l5 5L19.5 6.8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="plant">
+            <svg viewBox="0 0 80 110">
+              <path d="M40 62 C40 40 30 26 14 20 C16 40 26 54 40 62Z" fill="#22c55e"/>
+              <path d="M40 62 C40 36 50 20 68 14 C66 38 55 55 40 62Z" fill="#16a34a"/>
+              <path d="M40 64 C38 44 40 28 46 12 C56 28 54 50 40 64Z" fill="#4ade80"/>
+              <path d="M22 66h36l-4 34a6 6 0 0 1-6 5H32a6 6 0 0 1-6-5Z" fill="#ede9fe"/>
+              <rect x="19" y="62" width="42" height="8" rx="4" fill="#ddd6fe"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div class="card overview-card">
+        <div class="overview-main">
+          <div class="overview-ring" id="overviewRing" aria-hidden="true"><span id="overviewPct">0%</span></div>
+          <div class="overview-text">
+            <h2>Your progress</h2>
+            <p id="overviewLine">Loading your day…</p>
+            <p class="overview-motivation" id="overviewMotivation"></p>
+            <div class="overview-bar"><span id="overviewBar"></span></div>
+            <div class="overview-chips">
+              <span class="ov-chip" id="ovToday"></span>
+              <span class="ov-chip warn" id="ovOverdue"></span>
+              <span class="ov-chip" id="ovHigh"></span>
+            </div>
+          </div>
+        </div>
+        <div class="quick-tiles">
+          <button class="quick-tile" data-view="settings"><span class="qt-ico violet">⚙</span><strong>Settings</strong><small>Theme &amp; preferences</small></button>
+          <button class="quick-tile" data-view="tasks"><span class="qt-ico blue">▤</span><strong>My Tasks</strong><small>See your full list</small></button>
+          <button class="quick-tile" data-view="statistics"><span class="qt-ico green">📊</span><strong>Statistics</strong><small>Track your progress</small></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TASKS VIEW ===== -->
+    <section class="view" id="view-tasks">
+      <div class="page-head head-band tasks-head band-tasks">
+        <div><h1>My Tasks</h1><p id="tasksPageSub"></p></div>
+        <div class="head-extra" id="headTasks"></div>
+      </div>
+      <div class="tasks-summary">
+        <div class="tasks-ring" id="tasksRing" aria-hidden="true"><span id="tasksRingPct">0%</span></div>
+        <div class="tasks-summary-main">
+          <strong id="tasksSummaryLine">Loading your tasks…</strong>
+          <div class="tasks-progress"><span id="tasksProgressBar"></span></div>
+          <div class="tasks-summary-chips" id="tasksSummaryChips"></div>
+        </div>
+        <button class="btn btn-primary tasks-add-btn" data-add-task>+ Add New Task</button>
+      </div>
+      <div class="card tasks-card">
+        <div class="card-head">
+          <div class="pills" id="statusPills" role="tablist"></div>
+          <div class="head-tools">
+            <button class="btn btn-soft" id="openFiltersBtn">⛃ Filters <span class="filter-dot" id="filterDot" hidden></span></button>
+            <label class="sort-wrap">Sort by:
+              <select id="sortSelect" aria-label="Sort tasks">
+                <option value="due">Due Date</option>
+                <option value="priority">Priority</option>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="title">Title A–Z</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="active-filters" id="activeFilters" hidden></div>
+        <ul class="task-list" id="taskList"></ul>
+        <div class="pagination" id="tasksPagination" hidden></div>
+        <div class="empty-state tasks-empty" id="taskEmpty" hidden>
+          <div class="empty-art">✓</div><h3>No tasks found</h3>
+          <p id="taskEmptyText">Try a different search or filter, or add a new task with the button above.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STATISTICS VIEW ===== -->
+    <section class="view" id="view-statistics">
+      <div class="page-head head-band band-stats">
+        <div><h1>Statistics</h1><p>Your productivity at a glance — real numbers from your tasks.</p></div>
+        <div class="head-extra" id="headStats"></div>
+      </div>
+      <div class="stats-top">
+        <div class="card stats-ring-card">
+          <div class="stats-ring" id="statsRing"><span id="statsRingPct">0%</span></div>
+          <div class="stats-ring-text">
+            <h2>Success rate</h2>
+            <p id="statsRingLine">No tasks yet.</p>
+            <p class="stats-ring-sub" id="statsRingSub"></p>
+          </div>
+        </div>
+        <div class="stats-cards" id="statsCards"></div>
+      </div>
+      <div class="card stats-chart-card">
+        <div class="card-head">
+          <h2>Weekly Activity</h2>
+          <div class="chart-legend"><span><i class="lg-due"></i>Due</span><span><i class="lg-done"></i>Completed</span></div>
+        </div>
+        <div class="week-chart" id="weekChart"></div>
+      </div>
+      <div class="stats-bottom">
+        <div class="card">
+          <div class="card-head"><h2>By Category</h2></div>
+          <div id="categoryBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>By Priority</h2></div>
+          <div class="donut-wrap">
+            <div class="donut" id="priorityDonut"><span id="priorityDonutTotal">0</span></div>
+            <div class="donut-legend" id="priorityLegend"></div>
+          </div>
+        </div>
+        <div class="card insight-card">
+          <div class="card-head"><h2>💡 Insight</h2></div>
+          <p class="insight-main" id="statsInsight">Add your first task to see insights here.</p>
+          <p class="insight-sub" id="statsInsightSub"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SETTINGS VIEW ===== -->
+    <section class="view" id="view-settings">
+      <div class="page-head head-band band-settings">
+        <div><h1>Settings</h1><p>Appearance, preferences and your data — saved on this device.</p></div>
+        <div class="head-extra head-theme-switch" role="group" aria-label="Theme">
+          <button type="button" data-head-theme="light">Light</button>
+          <button type="button" data-head-theme="dark">Dark</button>
+          <button type="button" data-head-theme="system">System</button>
+        </div>
+      </div>
+      <div class="settings-layout">
+        <nav class="settings-menu" aria-label="Settings sections">
+          <button class="settings-menu-item active" data-settings-section="appearance"><span class="sm-ico">🎨</span>Appearance<span class="sm-chev">›</span></button>
+          <button class="settings-menu-item" data-settings-section="preferences"><span class="sm-ico">🔔</span>Preferences<span class="sm-chev">›</span></button>
+          <button class="settings-menu-item" data-settings-section="data"><span class="sm-ico">💾</span>Your Data<span class="sm-chev">›</span></button>
+          <button class="settings-menu-item" data-settings-section="about"><span class="sm-ico">ℹ️</span>About<span class="sm-chev">›</span></button>
+        </nav>
+        <div class="settings-panels">
+        <div class="card settings-panel" data-settings-panel="appearance">
+          <div class="card-head"><h2>Appearance</h2></div>
+          <div class="appearance-grid" id="appearanceGrid">
+            <button class="appearance-card" data-appearance="light">
+              <span class="app-preview preview-light"><span class="pv-head"><i class="pv-logo"></i><i class="pv-pill"></i><i class="pv-dot"></i></span><span class="pv-row"><i class="pv-check"></i><i class="pv-bar" style="width:62%"></i></span><span class="pv-row"><i class="pv-box"></i><i class="pv-bar" style="width:82%"></i></span><span class="pv-btn"></span></span>
+              <span class="app-name"><span class="app-ico-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg></span>Light</span>
+              <span class="app-desc">Bright and clean</span><span class="app-check">✓</span>
+            </button>
+            <button class="appearance-card" data-appearance="dark">
+              <span class="app-preview preview-dark"><span class="pv-head"><i class="pv-logo"></i><i class="pv-pill"></i><i class="pv-dot"></i></span><span class="pv-row"><i class="pv-check"></i><i class="pv-bar" style="width:62%"></i></span><span class="pv-row"><i class="pv-box"></i><i class="pv-bar" style="width:82%"></i></span><span class="pv-btn"></span></span>
+              <span class="app-name"><span class="app-ico-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg></span>Dark</span>
+              <span class="app-desc">Easy on the eyes</span><span class="app-check">✓</span>
+            </button>
+            <button class="appearance-card" data-appearance="system">
+              <span class="app-preview preview-system"><span class="pv-head"><i class="pv-logo"></i><i class="pv-pill"></i><i class="pv-dot"></i></span><span class="pv-row"><i class="pv-check"></i><i class="pv-bar" style="width:62%"></i></span><span class="pv-row"><i class="pv-box"></i><i class="pv-bar" style="width:82%"></i></span><span class="pv-btn"></span></span>
+              <span class="app-name"><span class="app-ico-svg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12.5" rx="2.5"/><path d="M9 20.5h6M12 16.5v4"/></svg></span>System</span>
+              <span class="app-desc">Follows your device</span><span class="app-check">✓</span>
+            </button>
+          </div>
+          <p class="settings-note">System follows your device theme automatically.</p>
+        </div>
+        <div class="card settings-panel" data-settings-panel="preferences" hidden>
+          <div class="card-head"><h2>Preferences</h2></div>
+          <div class="setting-rows">
+            <div class="setting-row">
+              <span class="setting-ico">🔔</span>
+              <div class="setting-text"><strong>Notifications</strong><small>Due-today and overdue alerts in the bell.</small></div>
+              <button class="switch" id="setNotifications" role="switch" aria-checked="true" aria-label="Notifications"><span></span></button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-ico">🔊</span>
+              <div class="setting-text"><strong>Sound Effects</strong><small>A soft chime when a task is completed.</small></div>
+              <button class="switch" id="setSound" role="switch" aria-checked="true" aria-label="Sound effects"><span></span></button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-ico">💾</span>
+              <div class="setting-text"><strong>Auto Save</strong><small>Save tasks automatically in this browser.</small></div>
+              <button class="switch" id="setAutoSave" role="switch" aria-checked="true" aria-label="Auto save"><span></span></button>
+            </div>
+          </div>
+        </div>
+        <div class="card settings-panel" data-settings-panel="data" hidden>
+          <div class="card-head"><h2>Your Data</h2></div>
+          <p class="settings-note" id="dataSummary"></p>
+          <div class="data-actions">
+            <button class="btn btn-soft" id="exportBtn">⬇ Export tasks (JSON)</button>
+            <button class="btn btn-soft" id="importBtn">⬆ Import tasks</button>
+            <input type="file" id="importFile" accept="application/json,.json" hidden>
+            <button class="btn btn-soft" id="clearCompletedBtn">✓ Clear completed</button>
+            <button class="btn btn-danger-soft" id="resetDataBtn">↺ Reset all data</button>
+          </div>
+          <p class="settings-note">Tasks live only in this browser — no account, nothing uploaded.</p>
+        </div>
+        <div class="card about-card settings-panel" data-settings-panel="about" hidden>
+          <img class="about-logo logo-for-light" src="logo-light.png" alt="TodoPro">
+          <img class="about-logo logo-for-dark" src="logo-dark.png" alt="TodoPro">
+          <p class="about-version">TodoPro · Version 1.0</p>
+          <p class="settings-note">Made by <strong>Ahtesham Saeed</strong></p>
+          <div class="about-links">
+            <a class="btn btn-soft" href="https://github.com/ahtshamsaeed" target="_blank" rel="noopener">GitHub</a>
+            <a class="btn btn-soft" href="https://www.linkedin.com/in/ahtesham-saeed-b60240405" target="_blank" rel="noopener">LinkedIn</a>
+          </div>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== HELP VIEW ===== -->
+    <section class="view" id="view-help">
+      <div class="help-hero band-help">
+        <div><h1>Help &amp; Support</h1>
+        <p>Everything in TodoPro works — here is how to get the most from it.</p></div>
+        <label class="help-search">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" id="helpSearchInput" placeholder="Search help..." autocomplete="off" aria-label="Search help">
+        </label>
+      </div>
+      <div class="steps-grid">
+        <div class="card step-card"><span class="step-num">1</span><h3>Add a task</h3><p>Use <strong>+ Add New Task</strong> on Dashboard or My Tasks. Give it a title, priority, due date and category.</p></div>
+        <div class="card step-card"><span class="step-num">2</span><h3>Set due dates</h3><p>Give every task a <strong>due date</strong> and reminder, so nothing slips. Overdue tasks are marked clearly in My Tasks.</p></div>
+        <div class="card step-card"><span class="step-num">3</span><h3>Track progress</h3><p>Tick tasks off and watch your success rate grow in <strong>Statistics</strong>, computed live from your tasks.</p></div>
+      </div>
+      <div class="help-grid">
+        <div class="card">
+          <div class="card-head"><h2>Frequently asked questions</h2></div>
+          <p class="faq-none" id="faqNone" hidden>No matching questions. Try another word.</p>
+          <div class="faq">
+            <button class="faq-q">How do I add a task? <span>⌄</span></button>
+            <div class="faq-a" hidden>Tap <strong>+ Add New Task</strong> on the Dashboard or My Tasks page (or the <strong>+</strong> button on mobile, or press <kbd>N</kbd>). It takes you to My Tasks with the form open — write a title, pick priority, due date, reminder and category, then save.</div>
+          </div>
+          <div class="faq">
+            <button class="faq-q">Where are my tasks saved? <span>⌄</span></button>
+            <div class="faq-a" hidden>Only in <strong>this browser</strong> on this device. There is no account or login, and nothing is uploaded anywhere — so nobody else can see your tasks. The same mail on another device does not sync them.</div>
+          </div>
+          <div class="faq">
+            <button class="faq-q">How do reminders and notifications work? <span>⌄</span></button>
+            <div class="faq-a" hidden>Turn on <strong>Reminder</strong> when adding a task, and keep Notifications on in Settings. The bell at the top then shows tasks due today and anything overdue.</div>
+          </div>
+          <div class="faq">
+            <button class="faq-q">How do I change the theme? <span>⌄</span></button>
+            <div class="faq-a" hidden>Open <strong>Settings → Appearance</strong> and pick Light, Dark or System. System follows your device automatically, and your choice is remembered.</div>
+          </div>
+          <div class="faq">
+            <button class="faq-q">How do I back up or move my tasks? <span>⌄</span></button>
+            <div class="faq-a" hidden>Use <strong>Settings → Your Data → Export tasks</strong> to download a JSON file, and <strong>Import tasks</strong> on another browser or device to bring them back.</div>
+          </div>
+          <div class="faq">
+            <button class="faq-q">How do filters and search work? <span>⌄</span></button>
+            <div class="faq-a" hidden>On My Tasks use the pills (All / Pending / Completed / High Priority), the <strong>Filters</strong> panel for priority, category, status and due date, and search (press <kbd>/</kbd>) to find tasks by title or category.</div>
+          </div>
+        </div>
+        <div class="help-side">
+          <div class="card">
+            <div class="card-head"><h2>Keyboard shortcuts</h2></div>
+            <div class="shortcut-grid">
+              <div class="shortcut"><kbd>N</kbd><span>New task</span></div>
+              <div class="shortcut"><kbd>/</kbd><span>Search</span></div>
+              <div class="shortcut"><kbd>Esc</kbd><span>Close panel</span></div>
+              <div class="shortcut"><kbd>1–5</kbd><span>Switch pages</span></div>
+            </div>
+          </div>
+          <div class="card support-card">
+            <div class="card-head"><h2>Still need help?</h2></div>
+            <p class="settings-note">Reach out through GitHub or LinkedIn — links open in a new tab.</p>
+            <div class="about-links">
+              <a class="btn btn-soft" href="https://github.com/ahtshamsaeed" target="_blank" rel="noopener">GitHub</a>
+              <a class="btn btn-soft" href="https://www.linkedin.com/in/ahtesham-saeed-b60240405" target="_blank" rel="noopener">LinkedIn</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FOOTER ============ -->
+    <footer class="footer">
+      <div class="footer-glow" aria-hidden="true"></div>
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="footer-brand-top">
+            <div class="brand">
+              <img class="brand-logo footer-logo logo-for-light" src="logo-light.png" alt="TodoPro">
+              <img class="brand-logo footer-logo logo-for-dark" src="logo-dark.png" alt="TodoPro">
+            </div>
+            <div class="footer-social">
+            <a href="https://github.com/ahtshamsaeed" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.15c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.68 5.38-5.24 5.68.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+            </a>
+            <a href="https://www.linkedin.com/in/ahtesham-saeed-b60240405" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/></svg>
+            </a>
+            </div>
+          </div>
+          <p class="footer-about">A premium task manager to plan your day, stay focused and get more done — beautifully.</p>
+        </div>
+        <nav class="footer-col" aria-label="Footer">
+          <h4>Quick Links</h4>
+          <button data-view="dashboard">Dashboard</button>
+          <button data-view="tasks">My Tasks</button>
+          <button data-view="statistics">Statistics</button>
+          <button data-view="settings">Settings</button>
+          <button data-view="help">Help &amp; Support</button>
+        </nav>
+        <div class="footer-col">
+          <h4>Features</h4>
+          <button class="f-feat" data-view="tasks"><span class="f-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Task Management</button>
+          <button class="f-feat" data-view="statistics"><span class="f-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Productivity Statistics</button>
+          <button class="f-feat" data-view="settings"><span class="f-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Dark Mode</button>
+          <button class="f-feat" id="footerFiltersBtn"><span class="f-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Smart Filters</button>
+        </div>
+        <div class="footer-col footer-news">
+          <h4>Stay Productive</h4>
+          <p>Get simple productivity tips and TodoPro updates in your inbox.</p>
+          <form class="newsletter" id="newsletterForm" novalidate>
+            <input type="email" id="newsletterEmail" placeholder="Email" aria-label="Email address" autocomplete="email">
+            <button type="submit" id="newsletterBtn">Subscribe</button>
+          </form>
+          <small class="newsletter-note" id="newsletterNote">No spam. Unsubscribe anytime.</small>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="footerYear">2026</span> TodoPro. All rights reserved.</span>
+        <span class="footer-made">Made by <strong>Ahtesham Saeed</strong></span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ============ MOBILE BOTTOM NAV ============ -->
+  <nav class="bottom-nav" aria-label="Mobile">
+    <button data-view="dashboard" class="active"><span>⌂</span>Home</button>
+    <button data-view="tasks"><span>▤</span>Tasks</button>
+    <button class="fab" data-add-task aria-label="Add task">+</button>
+    <button data-view="statistics"><span>◔</span>Stats</button>
+    <button data-view="settings"><span>⚙</span>Settings</button>
+  </nav>
+</div>
+
+<!-- ============ ADD / EDIT MODAL ============ -->
+<div class="modal-scrim" id="taskModalScrim" hidden>
+  <div class="modal task-modal" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <form class="modal-body" id="taskForm" novalidate>
+      <div class="modal-top">
+        <img class="modal-logo logo-for-light" src="logo-light-header.png?v=33" alt="TodoPro">
+        <img class="modal-logo logo-for-dark" src="logo-dark-header.png?v=33" alt="TodoPro">
+        <button type="button" class="icon-btn modal-close" data-close-modal aria-label="Close">✕</button>
+      </div>
+      <div class="modal-head">
+        <div>
+          <h2 id="taskModalTitle">Add New Task</h2>
+          <p class="modal-sub" id="taskModalSub">Plan it, then get it done.</p>
+        </div>
+      </div>
+      <label class="field-label" for="fTitle"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Task title</label>
+      <input type="text" id="fTitle" class="text-input" placeholder="e.g. Study JavaScript basics" maxlength="120" autocomplete="off">
+      <p class="field-error" id="titleError" hidden>Please write a task title first.</p>
+
+      <div class="field-block">
+        <span class="field-label"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4"/><path d="M4 4h13l-2.5 4L17 12H4"/></svg> Priority</span>
+        <div class="segmented" id="fPriority">
+          <button type="button" data-priority="low" class="seg low"><i></i>Low</button>
+          <button type="button" data-priority="medium" class="seg medium"><i></i>Medium</button>
+          <button type="button" data-priority="high" class="seg high"><i></i>High</button>
+        </div>
+      </div>
+
+      <div class="form-cols">
+        <div class="field-block">
+          <label class="field-label" for="fDue"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Due date</label>
+          <input type="datetime-local" id="fDue" class="text-input">
+        </div>
+        <div class="field-block">
+          <label class="field-label" for="fCategory"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4Z"/><circle cx="7" cy="7" r="1.5"/></svg> Category</label>
+          <select id="fCategory" class="text-input">
+            <option>Work</option><option>Personal</option><option>Study</option>
+            <option>Health</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="reminder-row">
+        <span class="reminder-text"><span class="setting-ico"><svg class="field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span><strong>Reminder</strong><small>Alert me before this task is due.</small></span></span>
+        <button type="button" class="switch" id="fReminder" role="switch" aria-checked="false"><span></span></button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-soft" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary grow" id="taskSubmitBtn">Add Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ FILTERS MODAL ============ -->
+<div class="modal-scrim" id="filterModalScrim" hidden>
+  <div class="modal filter-modal" role="dialog" aria-modal="true" aria-labelledby="filterTitle">
+    <div class="modal-body full">
+      <div class="modal-head">
+        <h2 id="filterTitle">⛃ Filters &amp; Categories</h2>
+        <button type="button" class="icon-btn" data-close-filter aria-label="Close">✕</button>
+      </div>
+      <h3 class="filter-group-label">Priority</h3>
+      <div class="pills wrap" id="filterPriority"></div>
+      <h3 class="filter-group-label">Category</h3>
+      <div class="pills wrap" id="filterCategory"></div>
+      <h3 class="filter-group-label">Status</h3>
+      <div class="pills wrap" id="filterStatus"></div>
+      <h3 class="filter-group-label">Due Date</h3>
+      <select id="filterDue" class="text-input">
+        <option value="any">Any Time</option>
+        <option value="today">Today</option>
+        <option value="tomorrow">Tomorrow</option>
+        <option value="week">This Week</option>
+        <option value="overdue">Overdue</option>
+        <option value="nodate">No Date</option>
+      </select>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-soft" id="clearFiltersBtn">Clear All</button>
+        <button type="button" class="btn btn-primary grow" id="applyFiltersBtn">Apply Filters →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ INFO / CONFIRM MODAL ============ -->
+<div class="modal-scrim" id="infoModalScrim" hidden>
+  <div class="modal info-modal" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="modal-body full">
+      <div class="modal-head">
+        <h2 id="infoTitle">About</h2>
+        <button type="button" class="icon-btn" data-close-info aria-label="Close">✕</button>
+      </div>
+      <div class="info-text" id="infoText"></div>
+      <div class="modal-actions" id="infoActions">
+        <button type="button" class="btn btn-soft" data-close-info id="infoCancelBtn">Close</button>
+        <button type="button" class="btn btn-primary grow" id="infoOkBtn">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script src="app.js?v=20261223-43"></script>
+</body>
+</html>
