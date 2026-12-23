@@ -28,7 +28,7 @@
 <title>TodoPro — Plan · Focus · Achieve</title>
 <meta name="description" content="TodoPro is a premium, full-working task manager built by Ahtesham Saeed. Add, edit, filter, schedule and track tasks with statistics and dark mode.">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=20261223-43">
+<link rel="stylesheet" href="style.css?v=20261223-44">
 </head>
 <body>
 <div class="app">
@@ -191,8 +191,8 @@
         <ul class="task-list" id="taskList"></ul>
         <div class="pagination" id="tasksPagination" hidden></div>
         <div class="empty-state tasks-empty" id="taskEmpty" hidden>
-          <div class="empty-art">✓</div><h3>No tasks found</h3>
-          <p id="taskEmptyText">Try a different search or filter, or add a new task with the button above.</p>
+          <div class="empty-art">✓</div><h3 id="taskEmptyTitle">No tasks yet</h3>
+          <p id="taskEmptyText">Your list is empty. Add your first task with the + Add New Task button above.</p>
         </div>
       </div>
     </section>
@@ -560,6 +560,6 @@
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
-<script src="app.js?v=20261223-43"></script>
+<script src="app.js?v=20261223-44"></script>
 </body>
 </html>

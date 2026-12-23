@@ -17,25 +17,37 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 function atTime(base, h, m = 0) { const d = new Date(base); d.setHours(h, m, 0, 0); return d.toISOString(); }
 function addDays(base, n) { const d = new Date(base); d.setDate(d.getDate() + n); return d; }
 
-function seedTasks() {
-  const now = new Date();
-  return [
-    { id: uid(), title: "Finish React todo app project", priority: "high", category: "Work", due: atTime(now, 18), reminder: true, completed: false, createdAt: now.toISOString(), completedAt: null },
-    { id: uid(), title: "Study JavaScript basics", priority: "medium", category: "Study", due: atTime(now, 16), reminder: false, completed: true, createdAt: now.toISOString(), completedAt: atTime(now, 15, 30) },
-    { id: uid(), title: "Read Web Development docs", priority: "low", category: "Study", due: atTime(addDays(now, 1), 10), reminder: false, completed: false, createdAt: now.toISOString(), completedAt: null },
-    { id: uid(), title: "Workout at gym", priority: "high", category: "Health", due: atTime(addDays(now, 1), 7), reminder: true, completed: false, createdAt: now.toISOString(), completedAt: null },
-    { id: uid(), title: "Plan next week schedule", priority: "low", category: "Personal", due: null, reminder: false, completed: false, createdAt: now.toISOString(), completedAt: null },
-  ];
-}
+/* Demo tasks were removed (23 Dec, Shami's order): the app starts empty.
+   One-time migration below removes only the exact old demo tasks from
+   browsers that still have them saved; user-added tasks are never touched. */
+const DEMO_MIGRATION_KEY = "todopro.demoRemoved.v1";
+const DEMO_FINGERPRINTS = [
+  { title: "Finish React todo app project", priority: "high", category: "Work", reminder: true },
+  { title: "Study JavaScript basics", priority: "medium", category: "Study", reminder: false },
+  { title: "Read Web Development docs", priority: "low", category: "Study", reminder: false },
+  { title: "Workout at gym", priority: "high", category: "Health", reminder: true },
+  { title: "Plan next week schedule", priority: "low", category: "Personal", reminder: false },
+];
+const isDemoTask = (t) => DEMO_FINGERPRINTS.some((d) =>
+  t && t.title === d.title && t.priority === d.priority &&
+  t.category === d.category && !!t.reminder === d.reminder);
 
 function loadTasks() {
+  let list = [];
   try {
     const raw = localStorage.getItem(TASKS_KEY);
-    if (raw) { const t = JSON.parse(raw); if (Array.isArray(t)) return t; }
-  } catch (e) { /* fall through to seed */ }
-  const seeded = seedTasks();
-  try { localStorage.setItem(TASKS_KEY, JSON.stringify(seeded)); } catch (e) {}
-  return seeded;
+    if (raw) { const t = JSON.parse(raw); if (Array.isArray(t)) list = t; }
+  } catch (e) { list = []; }
+  try {
+    if (!localStorage.getItem(DEMO_MIGRATION_KEY)) {
+      const cleaned = list.filter((t) => !isDemoTask(t));
+      if (cleaned.length !== list.length)
+        localStorage.setItem(TASKS_KEY, JSON.stringify(cleaned));
+      localStorage.setItem(DEMO_MIGRATION_KEY, "1");
+      list = cleaned;
+    }
+  } catch (e) {}
+  return list;
 }
 const THEME_MIGRATION_KEY = "todopro.themeSystem.v2";
 function loadSettings() {
@@ -276,6 +288,13 @@ function renderTasks() {
   $("#taskList").innerHTML = pg.items.map(taskRowHTML).join("");
   renderPagination($("#tasksPagination"), "tasks", pg.page, pg.totalPages);
   $("#taskEmpty").hidden = list.length > 0;
+  if (list.length === 0) {
+    const trulyEmpty = tasks.length === 0;
+    $("#taskEmptyTitle").textContent = trulyEmpty ? "No tasks yet" : "No tasks found";
+    $("#taskEmptyText").textContent = trulyEmpty
+      ? "Your list is empty. Add your first task with the + Add New Task button above."
+      : "Try a different search or filter, or add a new task with the button above.";
+  }
   const c = counts();
   $("#navTaskCount").textContent = c.pending;
   const mmCount = $("#mobileNavTaskCount"); if (mmCount) mmCount.textContent = c.pending;
@@ -827,13 +846,13 @@ bindSwitch("#setAutoSave", "autoSave", (v) => {
 
 $("#resetDataBtn")?.addEventListener("click", () =>
   openInfo("↺ Reset all data",
-    `This replaces all current tasks with the original starter tasks. This cannot be undone.`,
+    `This deletes all current tasks and starts again with an empty list. This cannot be undone.`,
     "Yes, reset", () => {
-      tasks = seedTasks();
+      tasks = [];
       Object.assign(filters, { status: "all", priority: "all", category: "all", due: "any", search: "" });
       $("#searchInput").value = ""; const hh=$("#searchInputHeader"); if(hh) hh.value="";
       persistTasks(); renderAll();
-      toast("Data reset — starter tasks restored");
+      toast("Data reset — task list is empty");
     }, "Cancel"));
 
 /* Settings: data summary, export / import / clear completed */
